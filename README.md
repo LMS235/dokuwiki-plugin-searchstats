@@ -50,3 +50,7 @@ Requires DokuWiki 2020-07-29 "Hogfather" or newer.
 - Lock the index files, so concurrent searches no longer lose counts
 - Use the current DokuWiki search API when available (no deprecation log entries)
 - Existing statistics in data/index/searchstats are kept and read as before
+
+## License
+
+GPL 2, see the LICENSE file.
