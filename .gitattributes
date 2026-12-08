@@ -5,5 +5,7 @@
 *.gif binary
 *.png binary
 
-# Keep this file out of release archives
-.gitattributes export-ignore
+# Keep development files out of release archives
+/.gitattributes export-ignore
+/.github export-ignore
+/_test export-ignore
