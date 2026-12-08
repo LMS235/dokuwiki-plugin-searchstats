@@ -10,6 +10,27 @@ https://www.dokuwiki.org/plugin:searchstats
 
 Requires DokuWiki 2020-07-29 "Hogfather" or newer.
 
+## Configuration
+
+| Option                   | Default | Meaning |
+|--------------------------|---------|---------|
+| `searchstats_savefolder` | empty   | folder for the statistics, absolute or relative to the DokuWiki directory; empty: `<savedir>/index/searchstats` (or `data/index/searchstats` if statistics of older versions exist there) |
+| `searchstats_mincount`   | `1`     | list only words searched at least this often (the top 10 chart always shows the most searched words) |
+
+- The statistics page is shown to admins and managers, only admins can reset the statistics.
+- Excluded words (`-word`) and namespaces (`@ns`) are not recorded, every word is counted once per search.
+- Words longer than 100 bytes are ignored, at most 20 words are recorded per search.
+
+## Changes in 2026-12-10
+
+- Fixed: every search was delayed by about 3 seconds (the statistics file was locked twice)
+- All files of the statistics are updated under one lock, each file is written once per search
+- Excluded words (`-word`) are no longer recorded, repeated words count once per search
+- Overlong words and very long queries no longer blow up the statistics
+- The default save folder follows the configured `savedir` (unchanged for existing installations)
+- Chart styling moved to `style.css` and uses the template colors
+- Automated tests and GitHub Actions workflow (DokuWiki toolchain)
+
 ## Changes in 2026-12-09
 
 - Admin menu icon
