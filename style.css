@@ -1,0 +1,9 @@
+/* bar chart of the most searched words in the admin page */
+.dokuwiki table.plugin_searchstats_chart td.bar {
+    width: 60%;
+}
+
+.dokuwiki table.plugin_searchstats_chart td.bar div {
+    height: 1em;
+    background-color: __link__;
+}
