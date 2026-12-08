@@ -2,8 +2,10 @@
 
 DokuWiki plugin that stores search keywords and displays stats in the admin backend.
 
-Originally written by Michael Schuh (https://github.com/Imhodad/dokuwiki-plugin-searchstats),
-maintained in this fork since 2026-12.
+Originally written by Michael Schuh. The original repository
+(https://github.com/Imhodad/dokuwiki-plugin-searchstats) is archived,
+the plugin is maintained in this repository since 2026-12.
+Please report issues here: https://github.com/LMS235/dokuwiki-plugin-searchstats/issues
 
 All documentation for this plugin can be found at
 https://www.dokuwiki.org/plugin:searchstats
