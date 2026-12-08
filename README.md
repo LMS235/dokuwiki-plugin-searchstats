@@ -10,6 +10,15 @@ https://www.dokuwiki.org/plugin:searchstats
 
 Requires DokuWiki 2020-07-29 "Hogfather" or newer.
 
+## Changes in 2026-12-09
+
+- Admin menu icon
+- New option `searchstats_mincount`: list only words searched at least this often
+- Show since when search words are recorded and the time of the last search (#6)
+- Admins can reset the statistics in the admin page (#7)
+- Searches are no longer counted twice when the docsearch plugin is installed
+- Code style according to the DokuWiki coding standard (PSR-12)
+
 ## Changes in 2026-12-08
 
 - PHP 8 compatibility: no more warnings or errors when searching (#15)

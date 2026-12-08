@@ -28,6 +28,12 @@ class action_plugin_searchstats extends ActionPlugin
      */
     public function getSearchWords(Event $event, $param)
     {
+        global $conf;
+
+        // the docsearch plugin runs a second fulltext search on its own index
+        // (conf indexdir is switched to <savedir>/docsearch/index) - don't count it twice
+        if (strpos(str_replace('\\', '/', (string)$conf['indexdir']), '/docsearch/') !== false) return;
+
         $query = $event->data['query'] ?? '';
         if (!is_string($query) || trim($query) === '') return;
 
@@ -43,8 +49,6 @@ class action_plugin_searchstats extends ActionPlugin
         $helper = plugin_load('helper', 'searchstats');
         if (!$helper) return;
 
-        foreach ($parsed['words'] as $word) {
-            $helper->addSearchWord((string)$word);
-        }
+        $helper->recordSearch($parsed['words']);
     }
 }

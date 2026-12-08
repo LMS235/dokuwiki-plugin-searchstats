@@ -1,8 +1,8 @@
 <?php
- 
+
 /**
  * @license    GPL 2 (http://www.gnu.org/licenses/gpl.html)
- * 
+ *
  */
 $lang['menu'] = '検索単語統計';
 $lang['th_word'] = '単語';
