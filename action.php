@@ -1,114 +1,50 @@
 <?php
+
 /**
- * SearchStats Plugin: This plugin records the search words and displays stats in the admin section
+ * SearchStats Plugin: records the search words and displays stats in the admin section
  *
- * @license		GPL 2 (http://www.gnu.org/licenses/gpl.html)
- * @author		Michael Schuh <mike.schuh@gmx.at>
+ * @license GPL 2 (http://www.gnu.org/licenses/gpl.html)
+ * @author  Michael Schuh <mike.schuh@gmx.at>
  */
 
-if(!defined('DOKU_INC')) die();
-if(!defined('DOKU_PLUGIN')) define('DOKU_PLUGIN',DOKU_INC.'lib/plugins/');
-require_once DOKU_PLUGIN.'action.php';
- 
-class action_plugin_searchstats extends DokuWiki_Action_Plugin {
+use dokuwiki\Extension\ActionPlugin;
+use dokuwiki\Extension\Event;
+use dokuwiki\Extension\EventHandler;
 
-    function getInfo() {
-      return array(
-              'author' => 'Michael Schuh',
-              'email'  => 'mike.schuh@gmx.at',
-              'date'   => @file_get_contents(DOKU_PLUGIN.'searchstats/VERSION'),
-              'name'   => 'Searchstats plugin (action, admin component)',
-              'desc'   => 'This plugin records the search words and displays stats in the admin section',
-              'url'    => 'http://blog.imho.at/20100902/artikel/dokuwiki-plugin-searchstats',
-              );
+class action_plugin_searchstats extends ActionPlugin
+{
+    /** @inheritdoc */
+    public function register(EventHandler $controller)
+    {
+        $controller->register_hook('SEARCH_QUERY_FULLPAGE', 'BEFORE', $this, 'getSearchWords');
     }
 
-		function register(Doku_Event_Handler $controller) {
-				$controller->register_hook('SEARCH_QUERY_FULLPAGE', 'BEFORE', $this,
-																	 '_getSearchWords');
-		}
+    /**
+     * Record the words of a fulltext search
+     *
+     * @param Event $event SEARCH_QUERY_FULLPAGE
+     * @param mixed $param not used
+     * @return void
+     */
+    public function getSearchWords(Event $event, $param)
+    {
+        $query = $event->data['query'] ?? '';
+        if (!is_string($query) || trim($query) === '') return;
 
-		function getSearchWordArray($amount = false) {
-			$helper = plugin_load('helper', 'searchstats');
-			if(is_object($helper)) {
-			 $wordArray = $helper->getSearchWordArray($amount);
-			 return $wordArray;
-			}
-			return array();
-		}
+        if (class_exists(\dokuwiki\Search\Query\QueryParser::class)) {
+            $parsed = (new \dokuwiki\Search\Query\QueryParser())->convert($query);
+        } else {
+            // DokuWiki releases before the search refactoring
+            $parsed = ft_queryParser(idx_get_indexer(), $query);
+        }
+        if (empty($parsed['words']) || !is_array($parsed['words'])) return;
 
-		/**
-		 * Gets searchwords 
-		 *
-		 * @author		 Michael Schuh <mike.schuh@gmx.at>
-		 */
-		function _getSearchWords(&$event, $param) {
-			if(function_exists('idx_get_indexer')) {
-				$q = ft_queryParser(idx_get_indexer(),$event->data['query']);
-			}
-			else {
-				$q = ft_queryParser($event->data['query']);
-			}
-			if(is_array($q['highlight'])) {
-				$this->_checkSaveFolder();
-				foreach($q['words'] as $saveWord) {
-					if(strlen(trim($saveWord)) > 0) {
-						//remove ;
-						$saveWord = str_replace(';', '', $saveWord);
-						$this->_saveSearchWord($saveWord);
-					}
-				}
-			}
-		}
+        /** @var helper_plugin_searchstats $helper */
+        $helper = plugin_load('helper', 'searchstats');
+        if (!$helper) return;
 
-		function _getSaveFolder() {
-			$helper = plugin_load('helper', 'searchstats');
-			return $helper->_getSaveFolder();
-		}
-
-		function _checkSaveFolder() {
-			io_mkdir_p($this->_getSaveFolder());
-		}
-		function _getIndexFileName($saveWord) {
-			return $this->_getSaveFolder().'/'.strlen($saveWord);
-		}
-		/**
-		 * Adds searchword in index file
-		 *
-		 * @author		 Michael Schuh <mike.schuh@gmx.at>
-		 */
-		function _saveSearchWord($saveWord) {
-			$fn = $this->_getIndexFileName($saveWord);
-			$writeF = @fopen($fn.'.tmp', 'w');
-			if(!$writeF) {
-				return false;
-			}
-			$readF = @fopen($fn.'.idx', 'r');
-			$wordArray = array();
-			if($readF) {
-				while (!feof($readF)) {
-					$line = fgets($readF, 4096);
-					$lineArray = explode(';', $line);
-					if(is_array($lineArray) && strlen($lineArray[0]) > 0 && $lineArray[1]) 
-						$wordArray[$lineArray[0]] = $lineArray[1];
-				}
-			}
-			if(isset($wordArray[$saveWord])) {
-				$wordArray[$saveWord] = $wordArray[$saveWord]+1;
-			}
-			else {
-				$wordArray[$saveWord] = 1;
-			}
-			foreach($wordArray as $word => $count) {
-				if(strlen($word) > 0) {
-					$line = $word.";".$count;
-					if(substr($line,-1) != "\n") $line .= "\n";
-					fwrite($writeF, $line);
-				}
-			}
-			fclose($writeF);
-			if($conf['fperm']) chmod($fn.'.tmp', $conf['fperm']);
-			io_rename($fn.'.tmp', $fn.'.idx');
-			return true;
-		}
+        foreach ($parsed['words'] as $word) {
+            $helper->addSearchWord((string)$word);
+        }
+    }
 }
