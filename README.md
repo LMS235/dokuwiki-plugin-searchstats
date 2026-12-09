@@ -10,7 +10,10 @@ Please report issues here: https://github.com/LMS235/dokuwiki-plugin-searchstats
 All documentation for this plugin can be found at
 https://www.dokuwiki.org/plugin:searchstats
 
-Requires DokuWiki 2020-07-29 "Hogfather" or newer.
+Requires DokuWiki 2022-07-31 "Igor" or newer.
+
+> **Announcement:** releases from 2027 on will require DokuWiki 2026-07-14 "Mort" or newer.
+> Please update DokuWiki in time; the current release keeps working on older versions.
 
 ## Configuration
 
@@ -32,6 +35,7 @@ counted once per search, overlong words and more than 20 words per search are ig
 
 ## Changes in 2026-12-10
 
+- Minimum DokuWiki version 2022-07-31 "Igor"; announcement: "Mort" from 2027 on
 - Fixed: every search was delayed by about 3 seconds (the statistics file was locked twice)
 - All files of the statistics are updated under one lock, each file is written once per search
 - Excluded words (`-word`) are no longer recorded, repeated words count once per search
