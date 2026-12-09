@@ -23,6 +23,13 @@ Requires DokuWiki 2020-07-29 "Hogfather" or newer.
 - Excluded words (`-word`) and namespaces (`@ns`) are not recorded, every word is counted once per search.
 - Words longer than 100 bytes are ignored, at most 20 words are recorded per search.
 
+## Compatibility
+
+An update must not change installations that work: existing statistics are read and kept in the
+same format and folder, configuration and helper methods are unchanged. Changed on purpose,
+because it was broken before: excluded words (`-word`) are not counted as searched, a word is
+counted once per search, overlong words and more than 20 words per search are ignored.
+
 ## Changes in 2026-12-10
 
 - Fixed: every search was delayed by about 3 seconds (the statistics file was locked twice)
