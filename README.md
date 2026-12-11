@@ -33,7 +33,7 @@ same format and folder, configuration and helper methods are unchanged. Changed 
 because it was broken before: excluded words (`-word`) are not counted as searched, a word is
 counted once per search, overlong words and more than 20 words per search are ignored.
 
-## Changes in 2026-12-10
+## Changes in 2026-12-11
 
 - Minimum DokuWiki version 2022-07-31 "Igor"; announcement: "Mort" from 2027 on
 - Fixed: every search was delayed by about 3 seconds (the statistics file was locked twice)
