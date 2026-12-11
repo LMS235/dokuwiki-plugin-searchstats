@@ -10,6 +10,7 @@
 use dokuwiki\Extension\ActionPlugin;
 use dokuwiki\Extension\Event;
 use dokuwiki\Extension\EventHandler;
+use dokuwiki\Search\Query\QueryParser;
 
 class action_plugin_searchstats extends ActionPlugin
 {
@@ -37,18 +38,22 @@ class action_plugin_searchstats extends ActionPlugin
         $query = $event->data['query'] ?? '';
         if (!is_string($query) || trim($query) === '') return;
 
-        if (class_exists(\dokuwiki\Search\Query\QueryParser::class)) {
-            $parsed = (new \dokuwiki\Search\Query\QueryParser())->convert($query);
+        if (class_exists(QueryParser::class)) {
+            $parsed = (new QueryParser())->convert($query);
         } else {
             // DokuWiki releases before the search refactoring
             $parsed = ft_queryParser(idx_get_indexer(), $query);
         }
         if (empty($parsed['words']) || !is_array($parsed['words'])) return;
 
+        // excluded words ("-word") are part of 'words' but were not searched for
+        $words = array_diff($parsed['words'], (array)($parsed['not'] ?? []));
+        if (!$words) return;
+
         /** @var helper_plugin_searchstats $helper */
         $helper = plugin_load('helper', 'searchstats');
         if (!$helper) return;
 
-        $helper->recordSearch($parsed['words']);
+        $helper->recordSearch($words);
     }
 }

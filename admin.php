@@ -137,10 +137,10 @@ class admin_plugin_searchstats extends AdminPlugin
         echo '<h2>' . hsc($this->getLang('top10k')) . '</h2>';
         echo '<table class="inline plugin_searchstats_chart">';
         foreach ($top as $word => $count) {
-            $width = max(1, round($count / $max * 100));
+            // only the bar width is dynamic, everything else is in style.css
+            $width = max(1, (int)round($count / $max * 100));
             echo '<tr><td>' . hsc((string)$word) . '</td>'
-                . '<td style="width:60%"><div style="width:' . $width . '%;'
-                . 'background:#A2C180;height:1em" title="' . (int)$count . '"></div></td>'
+                . '<td class="bar"><div style="width:' . $width . '%" title="' . (int)$count . '"></div></td>'
                 . '<td class="rightalign">' . (int)$count . '</td></tr>';
         }
         echo '</table>';

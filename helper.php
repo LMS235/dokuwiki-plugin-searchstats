@@ -4,8 +4,8 @@
  * SearchStats Plugin: records the search words and displays stats in the admin section
  *
  * Words are stored in one file per word length ("<length>.idx"), one
- * "word;count" entry per line, in the configured save folder. The time
- * range of the statistics is kept in "meta.json" in the same folder.
+ * "word;count" entry per line, in the save folder. The time range of the
+ * statistics is kept in "meta.json" in the same folder.
  *
  * @license GPL 2 (http://www.gnu.org/licenses/gpl.html)
  * @author  Michael Schuh <mike.schuh@gmx.at>
@@ -15,6 +15,15 @@ use dokuwiki\Extension\Plugin;
 
 class helper_plugin_searchstats extends Plugin
 {
+    /** @var int words longer than this (in bytes) are not recorded */
+    public const MAX_WORD_LENGTH = 100;
+
+    /** @var int at most this many different words are recorded per search */
+    public const MAX_WORDS_PER_SEARCH = 20;
+
+    /** @var string save folder of older plugin versions, relative to DOKU_INC */
+    public const LEGACY_FOLDER = 'data/index/searchstats';
+
     /** @inheritdoc */
     public function getMethods()
     {
@@ -78,7 +87,7 @@ class helper_plugin_searchstats extends Plugin
 
         arsort($words);
         if ($amount && is_numeric($amount)) {
-            $words = array_slice($words, 0, (int)$amount, true);
+            return array_slice($words, 0, (int)$amount, true);
         }
         return $words;
     }
@@ -91,58 +100,49 @@ class helper_plugin_searchstats extends Plugin
      */
     public function addSearchWord($word)
     {
-        global $conf;
-
-        $word = trim(str_replace([';', "\n", "\r"], '', $word));
-        if ($word === '') return false;
+        $words = $this->cleanWords([$word]);
+        if (!$words) return false;
 
         $dir = $this->getSaveFolder();
         if (!io_mkdir_p($dir)) return false;
 
-        $file = $dir . '/' . strlen($word) . '.idx';
-
-        io_lock($file); // concurrent searches must not lose counts
-        $words = $this->readIndexFile($file);
-        $words[$word] = ($words[$word] ?? 0) + 1;
-
-        $content = '';
-        foreach ($words as $w => $count) {
-            $content .= $w . ';' . $count . "\n";
-        }
-        $ok = io_saveFile($file . '.tmp', $content) && io_rename($file . '.tmp', $file);
-        io_unlock($file);
-
-        if ($ok && !empty($conf['fperm'])) chmod($file, $conf['fperm']);
+        io_lock($this->getLockName());
+        $ok = $this->countWords($words);
+        io_unlock($this->getLockName());
         return $ok;
     }
 
     /**
      * Record the words of one search and update the time range
      *
+     * Duplicates are counted once, overlong words are ignored and at most
+     * MAX_WORDS_PER_SEARCH words are recorded, so a single request cannot
+     * blow up the statistics.
+     *
      * @param string[] $words
      * @return bool
      */
     public function recordSearch($words)
     {
+        $words = $this->cleanWords($words);
+        if (!$words) return false;
+
         $dir = $this->getSaveFolder();
         if (!io_mkdir_p($dir)) return false;
 
-        $file = $dir . '/meta.json';
-        io_lock($file);
+        // one lock for all files of the statistics: concurrent searches must not lose counts
+        io_lock($this->getLockName());
         $meta = $this->readMeta();
         if (!array_key_exists('since', $meta)) {
             // existing statistics from older plugin versions: start is unknown
             $meta['since'] = $this->hasData() ? null : time();
         }
 
-        $ok = true;
-        foreach ($words as $word) {
-            $ok = $this->addSearchWord((string)$word) && $ok;
-        }
+        $ok = $this->countWords($words);
 
         $meta['last'] = time();
-        $ok = io_saveFile($file, json_encode($meta)) && $ok;
-        io_unlock($file);
+        $ok = $this->writeFile($dir . '/meta.json', json_encode($meta)) && $ok;
+        io_unlock($this->getLockName());
         return $ok;
     }
 
@@ -170,31 +170,36 @@ class helper_plugin_searchstats extends Plugin
         $dir = $this->getSaveFolder();
         if (!is_dir($dir)) return true;
 
+        io_lock($this->getLockName());
         $ok = true;
         foreach (glob($dir . '/*.idx') ?: [] as $file) {
-            io_lock($file);
             $ok = @unlink($file) && $ok;
-            io_unlock($file);
         }
-        $file = $dir . '/meta.json';
-        io_lock($file);
-        $ok = io_saveFile($file, json_encode(['since' => time(), 'last' => null])) && $ok;
-        io_unlock($file);
+        $ok = $this->writeFile($dir . '/meta.json', json_encode(['since' => time(), 'last' => null])) && $ok;
+        io_unlock($this->getLockName());
         return $ok;
     }
 
     /**
      * Get the absolute save folder
      *
-     * Relative paths in the configuration are resolved against the DokuWiki directory.
+     * Without configuration the statistics are kept in the index directory of
+     * the wiki (<savedir>/index/searchstats), or in the location of older
+     * plugin versions if statistics exist there. A configured relative path is
+     * resolved against the DokuWiki directory.
      *
      * @return string
      */
     public function getSaveFolder()
     {
-        $dir = rtrim((string)$this->getConf('searchstats_savefolder'), '/');
-        if ($dir === '') $dir = 'data/index/searchstats';
-        if ($dir[0] !== '/') $dir = DOKU_INC . $dir;
+        global $conf;
+
+        $dir = rtrim(trim((string)$this->getConf('searchstats_savefolder')), '/\\');
+        if ($dir === '') {
+            if (is_dir(DOKU_INC . self::LEGACY_FOLDER)) return DOKU_INC . self::LEGACY_FOLDER;
+            return $conf['indexdir'] . '/searchstats';
+        }
+        if (!preg_match('/^(?:[a-zA-Z]:)?[\/\\\\]/', $dir)) return DOKU_INC . $dir;
         return $dir;
     }
 
@@ -205,6 +210,87 @@ class helper_plugin_searchstats extends Plugin
     public function _getSaveFolder() // phpcs:ignore PSR2.Methods.MethodDeclaration.Underscore
     {
         return $this->getSaveFolder();
+    }
+
+    /**
+     * Normalize the words of a search
+     *
+     * @param mixed $words list of words
+     * @return string[] unique, non-empty words without line breaks and separators
+     */
+    protected function cleanWords($words)
+    {
+        $clean = [];
+        foreach ((array)$words as $word) {
+            if (!is_scalar($word)) continue;
+            $word = trim(str_replace([';', "\n", "\r"], '', (string)$word));
+            if ($word === '' || strlen($word) > self::MAX_WORD_LENGTH) continue;
+            $clean[$word] = true;
+            if (count($clean) >= self::MAX_WORDS_PER_SEARCH) break;
+        }
+        // numeric words become integer array keys - cast them back
+        return array_map('strval', array_keys($clean));
+    }
+
+    /**
+     * Increase the counts of the given words, each index file is rewritten once
+     *
+     * Must be called while holding the lock.
+     *
+     * @param string[] $words cleaned words
+     * @return bool
+     */
+    protected function countWords($words)
+    {
+        $byFile = [];
+        foreach ($words as $word) {
+            $byFile[strlen($word)][] = $word;
+        }
+
+        $dir = $this->getSaveFolder();
+        $ok = true;
+        foreach ($byFile as $length => $list) {
+            $file = $dir . '/' . $length . '.idx';
+            $counts = $this->readIndexFile($file);
+            foreach ($list as $word) {
+                $counts[$word] = ($counts[$word] ?? 0) + 1;
+            }
+
+            $content = '';
+            foreach ($counts as $word => $count) {
+                $content .= $word . ';' . $count . "\n";
+            }
+            $ok = $this->writeFile($file, $content) && $ok;
+        }
+        return $ok;
+    }
+
+    /**
+     * Replace a file atomically, readers never see a partially written file
+     *
+     * Must be called while holding the lock (the temporary file is shared).
+     *
+     * @param string $file
+     * @param string $content
+     * @return bool
+     */
+    protected function writeFile($file, $content)
+    {
+        return io_saveFile($file . '.tmp', $content) && io_rename($file . '.tmp', $file);
+    }
+
+    /**
+     * Name used with io_lock() for all files of the statistics
+     *
+     * This must not be the name of a file written with io_saveFile(), which
+     * locks the file itself: io_lock() is not reentrant and would wait for
+     * its stale lock timeout.
+     *
+     * @return string
+     */
+    protected function getLockName()
+    {
+        return $this->getSaveFolder() . '/searchstats.lock';
     }
 
     /**
